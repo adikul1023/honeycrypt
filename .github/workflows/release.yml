@@ -65,6 +65,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Install Rust SDK Extension
         run: |
+          if [ ! -s /etc/machine-id ] && command -v dbus-uuidgen >/dev/null 2>&1; then
+            dbus-uuidgen --ensure=/etc/machine-id || true
+          fi
           flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install -y --noninteractive flathub org.freedesktop.Sdk.Extension.rust-stable//24.08
       - name: Build Flatpak bundle

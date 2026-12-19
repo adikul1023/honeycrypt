@@ -20,6 +20,7 @@ trap 'rm -rf "$REPO_ROOT/vendor"' EXIT
 echo "[2/3] Building Flatpak via flatpak-builder..."
 flatpak-builder \
     --force-clean \
+    --disable-rofiles-fuse \
     --repo="$OSTREE_REPO" \
     "$BUILD_DIR" \
     "$SCRIPT_DIR/io.github.adikul1023.HoneyCrypt.yml"
