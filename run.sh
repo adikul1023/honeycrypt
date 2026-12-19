@@ -6,7 +6,10 @@
 
 set -euo pipefail
 
-REPO_RAW_URL="${HONEYCRYPT_RAW_URL:-https://raw.githubusercontent.com/adikul1023/honeycrypt/main/stable1.2.py}"
+PINNED_COMMIT="9e7ce733182b7481d270e0736e3bc57858dccddf"
+PINNED_SHA256="e03b29b23713db61cf7f09f953463c463ccc13e26a7fa70125b1349adfbfe0b7"
+REPO_RAW_URL="${HONEYCRYPT_RAW_URL:-https://raw.githubusercontent.com/adikul1023/honeycrypt/${PINNED_COMMIT}/stable1.2.py}"
+EXPECTED_SHA256="${HONEYCRYPT_SHA256:-$PINNED_SHA256}"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/honeycrypt-runner"
 VENV_DIR="$CACHE_DIR/.venv"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
@@ -60,8 +63,13 @@ if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/stable1.2.py" ]; then
     APP_FILE="$SCRIPT_DIR/stable1.2.py"
 else
     APP_FILE="$CACHE_DIR/stable1.2.py"
+    DOWNLOAD_TMP="$(mktemp "$CACHE_DIR/.stable1.2.py.XXXXXX")"
+    trap 'rm -f "$DOWNLOAD_TMP"' EXIT
     echo "[HoneyCrypt] Fetching stable1.2.py..."
-    curl -fsSL "$REPO_RAW_URL" -o "$APP_FILE"
+    curl -fsSL "$REPO_RAW_URL" -o "$DOWNLOAD_TMP"
+    "$PYTHON_BIN" -c 'import hashlib,sys; actual=hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest(); expected=sys.argv[2].lower(); print("[HoneyCrypt] Download SHA-256 mismatch.", file=sys.stderr) if actual != expected else None; sys.exit(actual != expected)' "$DOWNLOAD_TMP" "$EXPECTED_SHA256"
+    mv -f "$DOWNLOAD_TMP" "$APP_FILE"
+    trap - EXIT
 fi
 
 # Default to interactive terminal mode when no args are given via curl runner
