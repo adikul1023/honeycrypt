@@ -5,13 +5,16 @@ build/
 dist/
 tempfiles/
 
-# Test files
+# Test & local audit files
 test*.py
+test_fix1_1.py
 test*.spec
 test*.txt
 test*.hcrypt
 *_decrypted.txt
 *_decrypted
+SECURITY-REVIEW.md
+SECURITY_AUDIT.md
 
 # Encrypted files (user data)
 *.hcrypt

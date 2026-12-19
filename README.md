@@ -143,7 +143,7 @@ Every `v0x04` container is byte-for-byte indistinguishable from random data with
 
 ## 🛡️ Security Scope & Known Limitations
 
-Review [SECURITY-REVIEW.md](./SECURITY-REVIEW.md) and [SECURITY_AUDIT.md](./SECURITY_AUDIT.md) for the full source audit. Important limitations to keep in mind:
+Important security properties and boundaries to keep in mind:
 
 - **Carrier Mode is Appended, Not Format-Aware Steganography**: Comparing a carrier output against an original copy of that carrier file reveals the appended length/bytes (though not which password is real).
 - **Best-Effort Overwrite-and-Unlink**: Source wiping and self-destruct perform 1 random pass + 1 zero pass, flush/sync, random rename, and unlink. Software overwrites **cannot** guarantee physical erasure across SSD/NVMe wear-leveling, TRIM, copy-on-write filesystems, filesystem journals, VSS/snapshots, backups, or OS-cached artifacts.
@@ -164,9 +164,6 @@ honeycrypt/
 ├── .github/workflows/release.yml   # Multi-platform Windows / AppImage / Flatpak release CI
 ├── stable1.2.py                    # Cross-platform Python v0x04 GUI + CLI + terminal fallback
 ├── run.sh                          # Zero-install curl terminal launcher (Linux/macOS/WSL)
-├── test_fix1_1.py                  # Python v0x04 regression test suite
-├── SECURITY-REVIEW.md              # Security audit summary
-├── SECURITY_AUDIT.md               # Detailed source security audit
 ├── README.md
 └── LICENSE
 ```
