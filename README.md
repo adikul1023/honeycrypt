@@ -43,14 +43,14 @@ Download the latest release assets from [GitHub Releases](https://github.com/adi
 
 **Option 1 — AppImage (Portable):**
 ```bash
-chmod +x HoneyCrypt-v1.2-x86_64.AppImage
-./HoneyCrypt-v1.2-x86_64.AppImage            # Launches GUI
-./HoneyCrypt-v1.2-x86_64.AppImage --help     # Runs CLI (honeycrypt-rs)
+chmod +x HoneyCrypt-v1.2.0-x86_64.AppImage
+./HoneyCrypt-v1.2.0-x86_64.AppImage            # Launches GUI
+./HoneyCrypt-v1.2.0-x86_64.AppImage --help     # Runs CLI (honeycrypt-rs)
 ```
 
 **Option 2 — Self-Contained Flatpak Bundle:**
 ```bash
-flatpak install --user --bundle HoneyCrypt-v1.2-x86_64.flatpak
+flatpak install --user --bundle HoneyCrypt-v1.2.0-x86_64.flatpak
 flatpak run io.github.adikul1023.HoneyCrypt
 ```
 

@@ -60,7 +60,7 @@ if [ -z "$APPIMAGETOOL" ]; then
     if command -v appimagetool >/dev/null 2>&1; then
         APPIMAGETOOL="$(command -v appimagetool)"
     else
-        APPIMAGETOOL="$OUT_DIR/appimagetool-$ARCH.AppImage"
+        APPIMAGETOOL="/tmp/appimagetool-$ARCH.AppImage"
         if [ ! -x "$APPIMAGETOOL" ]; then
             curl -fsSL \
                 "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$ARCH.AppImage" \
