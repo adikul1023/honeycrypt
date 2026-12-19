@@ -673,9 +673,17 @@ impl HoneyCryptGuiApp {
                                 output_path.display()
                             ));
                         }
-                        Ok(DecryptOutcome::NotMatched) | Ok(DecryptOutcome::Wiped) => {
+                        Ok(DecryptOutcome::NotMatched) => {
                             self.progress = 0.0;
                             self.show_error("Invalid password, wrong keyfile, or corrupted file.");
+                        }
+                        Ok(DecryptOutcome::Wiped) => {
+                            self.progress = 0.0;
+                            self.status_is_error = false;
+                            self.status_text = "Self-destruct completed (best-effort)".to_string();
+                            self.show_success(
+                                "Self-destruct completed (best-effort; SSD wear-leveling, journals, snapshots, or backups may retain data).",
+                            );
                         }
                         Ok(DecryptOutcome::WipeFailed) => {
                             self.progress = 0.0;

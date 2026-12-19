@@ -47,6 +47,8 @@ jobs:
       - run: cargo test --release --manifest-path rust/Cargo.toml
       - name: Build AppImage
         run: |
+          TAG_NAME="${{ github.event.inputs.tag || github.ref_name }}"
+          export HONEYCRYPT_VERSION="${TAG_NAME#v}"
           chmod +x rust/packaging/linux/build-appimage.sh
           ./rust/packaging/linux/build-appimage.sh
       - uses: actions/upload-artifact@v4
@@ -72,6 +74,8 @@ jobs:
           flatpak install -y --noninteractive flathub org.freedesktop.Sdk.Extension.rust-stable//24.08
       - name: Build Flatpak bundle
         run: |
+          TAG_NAME="${{ github.event.inputs.tag || github.ref_name }}"
+          export HONEYCRYPT_VERSION="${TAG_NAME#v}"
           chmod +x rust/packaging/linux/build-flatpak.sh
           ./rust/packaging/linux/build-flatpak.sh
       - uses: actions/upload-artifact@v4

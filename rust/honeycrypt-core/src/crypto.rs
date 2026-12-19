@@ -301,20 +301,16 @@ pub fn atomic_publish_file(tmp_path: &Path, dest_path: &Path, allow_overwrite: b
         }
     }
 
-    let mut fout = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&dest_abs)
-        .map_err(|e| {
-            if e.kind() == io::ErrorKind::AlreadyExists {
-                HoneyCryptError::AlreadyExists(format!(
-                    "Output file already exists: {}",
-                    dest_abs.display()
-                ))
-            } else {
-                HoneyCryptError::Io(e)
-            }
-        })?;
+    let mut fout = open_new_output_file(&dest_abs).map_err(|e| {
+        if e.kind() == io::ErrorKind::AlreadyExists {
+            HoneyCryptError::AlreadyExists(format!(
+                "Output file already exists: {}",
+                dest_abs.display()
+            ))
+        } else {
+            HoneyCryptError::Io(e)
+        }
+    })?;
 
     let copy_res = (|| -> io::Result<()> {
         let mut fin = File::open(tmp_path)?;
@@ -331,6 +327,17 @@ pub fn atomic_publish_file(tmp_path: &Path, dest_path: &Path, allow_overwrite: b
     }
     let _ = secure_delete_file(tmp_path, 1);
     Ok(())
+}
+
+fn open_new_output_file(path: &Path) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path)
 }
 
 /// Best-effort file overwrite-and-unlink: 1 random pass + 1 zero pass + sync_all + random rename + unlink.
@@ -440,6 +447,21 @@ pub fn wipe_source_files_checked(paths: &[PathBuf], exclude_path: &Path) -> Wipe
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn new_output_files_are_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let tmp = tempfile::tempdir().unwrap();
+        let output = tmp.path().join("output.bin");
+        drop(open_new_output_file(&output).unwrap());
+
+        assert_eq!(
+            fs::metadata(output).unwrap().permissions().mode() & 0o077,
+            0
+        );
+    }
 
     #[test]
     fn test_wipe_source_files_checked_tracks_failures_and_deduplicates() {

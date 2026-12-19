@@ -920,12 +920,8 @@ class CryptoEngine:
             # Scrub filename entry before unlink
             parent_dir = os.path.dirname(os.path.abspath(file_path))
             rand_name = os.path.join(parent_dir, secrets.token_hex(16) + ".tmp")
-            try:
-                os.replace(file_path, rand_name)
-                os.remove(rand_name)
-            except Exception:
-                if os.path.exists(file_path):
-                    os.remove(file_path)
+            os.replace(file_path, rand_name)
+            os.remove(rand_name)
             return True
         except Exception as e:
             print(f"Error in secure deletion: {e}")
@@ -3006,9 +3002,16 @@ class HoneyCryptApp:
                     allow_overwrite=lambda _meta: overwrite_state["allowed"],
                 )
 
-                if res is None or res.get("status") == "wiped":
+                if res is None:
                     self.root.after(0, lambda: self.show_error("Invalid password, wrong keyfile, or corrupted file"))
                     self.update_progress("Error", 0)
+                    return
+
+                if res.get("status") == "wiped":
+                    self.root.after(0, lambda: self.show_success(
+                        "Self-destruct completed (best-effort; SSD wear-leveling, journals, snapshots, or backups may retain data)."
+                    ))
+                    self.update_progress("Ready", 0)
                     return
 
                 if res.get("status") == "wipe_failed":
