@@ -39,14 +39,34 @@ import sys
 import tarfile
 import tempfile
 import threading
-import tkinter as tk
-from tkinter import filedialog
+try:
+    import tkinter as tk
+    from tkinter import filedialog
+    HAS_TK = True
+except Exception:
+    tk = None
+    filedialog = None
+    HAS_TK = False
+
+_TkFrame = tk.Frame if HAS_TK else object
+_TkCanvas = tk.Canvas if HAS_TK else object
+_TkLabel = tk.Label if HAS_TK else object
+_TkToplevel = tk.Toplevel if HAS_TK else object
 import zlib
 
-from argon2 import low_level
-from Crypto.Cipher import AES
-from Crypto.Hash import SHA256
-from Crypto.Protocol.KDF import HKDF
+try:
+    from argon2 import low_level
+    from Crypto.Cipher import AES
+    from Crypto.Hash import SHA256
+    from Crypto.Protocol.KDF import HKDF
+except ImportError as exc:
+    print(
+        f"Missing required cryptographic dependency ({exc}).\n"
+        "Install with: pip install argon2-cffi pycryptodome\n"
+        "Or run via:   ./run.sh",
+        file=sys.stderr,
+    )
+    sys.exit(1)
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -191,7 +211,7 @@ class AnimationController:
         animate()
 
 
-class StyledFrame(tk.Frame):
+class StyledFrame(_TkFrame):
     """Custom styled frame with optional border and elevation"""
 
     def __init__(self, parent, elevated=False, border=True, **kwargs):
@@ -205,7 +225,7 @@ class StyledFrame(tk.Frame):
         )
 
 
-class StyledButton(tk.Canvas):
+class StyledButton(_TkCanvas):
     """Custom canvas-based button with hover animations and rounded corners"""
 
     def __init__(self, parent, text="", command=None, variant="primary", width=120, height=40, **kwargs):
@@ -276,7 +296,7 @@ class StyledButton(tk.Canvas):
         self.draw()
 
 
-class StyledEntry(tk.Frame):
+class StyledEntry(_TkFrame):
     """Custom styled entry with focus ring and placeholder support"""
 
     def __init__(self, parent, placeholder="", show=None, width=30, **kwargs):
@@ -345,7 +365,7 @@ class StyledEntry(tk.Frame):
         return self.entry.bind(sequence, func, add)
 
 
-class StyledLabel(tk.Label):
+class StyledLabel(_TkLabel):
     """Custom styled label with typography variants"""
 
     def __init__(self, parent, text="", variant="body", **kwargs):
@@ -387,7 +407,7 @@ class StyledCard(StyledFrame):
         self.content.pack(fill=tk.BOTH, expand=True, padx=Theme.SPACE_MD, pady=(0, Theme.SPACE_MD))
 
 
-class StyledProgressBar(tk.Canvas):
+class StyledProgressBar(_TkCanvas):
     """Custom animated progress bar"""
 
     def __init__(self, parent, width=400, height=6, **kwargs):
@@ -410,7 +430,7 @@ class StyledProgressBar(tk.Canvas):
         self.draw()
 
 
-class StyledModal(tk.Toplevel):
+class StyledModal(_TkToplevel):
     """Custom modal dialog matching dark theme"""
 
     def __init__(self, parent, title="", message="", icon="ℹ", buttons=None):
@@ -472,7 +492,7 @@ class StyledModal(tk.Toplevel):
         self.destroy()
 
 
-class FileSelector(tk.Frame):
+class FileSelector(_TkFrame):
     """Reusable file/folder selector component"""
 
     def __init__(self, parent, label="Select File", allow_folder=False, allow_clear=False, on_select=None, **kwargs):
@@ -562,7 +582,7 @@ class FileSelector(tk.Frame):
         return self.file_path
 
 
-class PasswordField(tk.Frame):
+class PasswordField(_TkFrame):
     """Reusable password field with confirmation and strength meter"""
 
     def __init__(self, parent, show_confirm=True, label="Password", **kwargs):
@@ -795,8 +815,11 @@ class CryptoEngine:
         drive, tail = os.path.splitdrive(abs_path)
         parts = [p for p in tail.replace("\\", "/").split("/") if p]
         cur = drive + os.sep if drive else os.sep
-        for part in parts:
+        mac_os_roots = {"/tmp", "/var", "/etc"} if sys.platform == "darwin" else set()
+        for idx, part in enumerate(parts):
             cur = os.path.join(cur, part)
+            if idx == 0 and cur in mac_os_roots:
+                continue
             if os.path.exists(cur) or os.path.islink(cur):
                 if os.path.islink(cur):
                     raise ValueError(f"Refusing path through symlink: {cur}")
@@ -857,12 +880,12 @@ class CryptoEngine:
     @staticmethod
     def secure_delete_file(file_path, passes=2):
         """
-        Best-effort secure file deletion:
+        Best-effort overwrite-and-unlink:
         Overwrites with cryptographic random bytes (default 1 pass) + final zero pass,
         flushes & fsyncs, renames to a random filename to scrub metadata, then unlinks.
 
-        Threat-model note: On SSDs/NVMe with wear-leveling or copy-on-write filesystems,
-        OS-level overwrites cannot guarantee erasure of previous flash blocks.
+        Limitations: cannot guarantee physical erasure across SSD/NVMe wear-leveling, TRIM,
+        copy-on-write storage, filesystem journals, VSS/snapshots, backups, or cached OS writes.
         """
         try:
             if not os.path.exists(file_path) or not os.path.isfile(file_path):
@@ -907,6 +930,34 @@ class CryptoEngine:
         except Exception as e:
             print(f"Error in secure deletion: {e}")
             return False
+
+    @staticmethod
+    def wipe_source_files_checked(paths, exclude_path):
+        """
+        Best-effort overwrite-and-unlink across multiple candidate source paths.
+        Skips directories, duplicate aliases of the same file, and `exclude_path`.
+        Returns `(succeeded, failed)` path lists.
+        """
+        unique_targets = []
+        for path in paths:
+            if not path or os.path.isdir(path) or CryptoEngine.is_same_file(path, exclude_path):
+                continue
+            if any(
+                os.path.abspath(prev) == os.path.abspath(path)
+                or CryptoEngine.is_same_file(prev, path)
+                for prev in unique_targets
+            ):
+                continue
+            unique_targets.append(path)
+
+        succeeded = []
+        failed = []
+        for path in unique_targets:
+            if CryptoEngine.secure_delete_file(path):
+                succeeded.append(path)
+            else:
+                failed.append(path)
+        return succeeded, failed
 
 
 class PasswordGenerator:
@@ -1746,8 +1797,8 @@ class EncryptionService:
 
         specs = [
             _to_spec(real_path_or_data, real_password, real_keyfile_path),
-            _to_spec(fake_path_or_data, fake_password_1, None),
-            _to_spec(fake_path_or_data, fake_password_2, None),
+            _to_spec(fake_path_or_data, fake_password_1, real_keyfile_path),
+            _to_spec(fake_path_or_data, fake_password_2, real_keyfile_path),
         ]
         result = EncryptionService.encrypt_v4_container(
             output_path=output_path,
@@ -2396,7 +2447,7 @@ class HoneyCryptApp:
 
         warning_label = StyledLabel(
             sd_card.content,
-            text="⚠️ Entering this password wipes the vault file (1 random pass + zero pass). Note: SSD wear-leveling or external backups cannot be erased by software.",
+            text="⚠️ Entering this password runs a best-effort overwrite-and-unlink (1 random pass + 1 zero pass). SSD wear-leveling, journals, VSS snapshots, and backups cannot be erased by software.",
             variant="caption"
         )
         warning_label.configure(bg=Theme.BG_ELEVATED, fg="#ff6b6b", wraplength=700, justify=tk.LEFT)
@@ -2473,13 +2524,13 @@ class HoneyCryptApp:
         mb_label.configure(bg=Theme.BG_ELEVATED)
         mb_label.pack(side=tk.LEFT)
 
-        # Carrier Disguise card
-        carrier_card = StyledCard(scrollable, title="Carrier File Disguise (Optional Steganography)")
+        # Carrier Container card
+        carrier_card = StyledCard(scrollable, title="Carrier File Container (Optional Appended Mode)")
         carrier_card.pack(fill=tk.X, pady=(0, Theme.SPACE_MD))
 
         carrier_info = StyledLabel(
             carrier_card.content,
-            text="Hide the encrypted vault inside a benign file (e.g. .png, .jpg, .mp4, .pdf) with zero plaintext markers. Keep the output extension matching your carrier.",
+            text="Appends the encrypted vault after a benign file (e.g. .png, .jpg, .mp4, .pdf) with zero plaintext markers. Not format-aware steganography: comparing against an original copy of the carrier reveals the appended bytes, though not which password is real.",
             variant="caption"
         )
         carrier_info.configure(bg=Theme.BG_ELEVATED, fg=Theme.TEXT_SECONDARY, wraplength=700, justify=tk.LEFT)
@@ -2615,6 +2666,9 @@ class HoneyCryptApp:
             self.show_error(f"Maximum {V4_MAX_SLOTS - 1} decoy slots allowed in v0x04")
             return
         entry = DecoyFileEntry(self.decoy_container, len(self.decoy_entries), self.remove_decoy_entry)
+        real_kf = self.multi_keyfile.get_path()
+        if real_kf:
+            entry.keyfile_selector._set_selected(real_kf)
         self.decoy_entries.append(entry)
 
     def remove_decoy_entry(self, entry):
@@ -2763,23 +2817,24 @@ class HoneyCryptApp:
 
                 def on_done():
                     final_mb = res["final_size"] / (1024 * 1024)
+                    kf_note = (
+                        "\nBoth decoy passwords also require the same 2FA keyfile (plausible deniability)."
+                        if real_keyfile
+                        else ""
+                    )
                     info = (
                         f"v0x04 Zero-Leak Vault created!\n"
                         f"Final size: {final_mb:.2f} MB"
-                        f"{' (disguised in carrier)' if res['carrier_used'] else ''}\n\n"
+                        f"{' (appended to carrier)' if res['carrier_used'] else ''}\n\n"
                         f"Two CSPRNG decoy passwords were generated:\n"
                         f"  Decoy 1: {res['fake_password_1']}\n"
                         f"  Decoy 2: {res['fake_password_2']}\n\n"
-                        f"Save these decoy passwords for plausible deniability.\n\n"
-                        f"Securely delete original source files? (Folders are left intact)"
+                        f"Save these decoy passwords for plausible deniability.{kf_note}\n\n"
+                        f"Best-effort overwrite and delete original source files? (Folders stay intact; cannot erase SSD blocks, journals, snapshots, or backups)"
                     )
 
                     def on_yes():
-                        if os.path.isfile(real_path) and not CryptoEngine.is_same_file(real_path, output_path):
-                            CryptoEngine.secure_delete_file(real_path)
-                        if os.path.isfile(fake_path) and not CryptoEngine.is_same_file(fake_path, output_path):
-                            CryptoEngine.secure_delete_file(fake_path)
-                        self.show_success("Vault created and source files wiped (best-effort; SSD wear-leveling may retain prior blocks).")
+                        self._wipe_source_files_with_report([real_path, fake_path], output_path)
 
                     def on_no():
                         self.show_success("Vault encrypted successfully.")
@@ -2816,6 +2871,14 @@ class HoneyCryptApp:
 
         password = self.multi_password.get_password()
         real_keyfile = self.multi_keyfile.get_path()
+        if real_keyfile:
+            for idx, sp in enumerate(decoy_specs, 1):
+                if not sp.get("keyfile_path"):
+                    self.show_error(
+                        f"Real Keyfile (2FA) is enabled, so Decoy Vault #{idx} must also use a 2FA keyfile "
+                        "(otherwise unlocking the decoy without 2FA reveals it)."
+                    )
+                    return
         sd_pw, sd_kf, padding_mb, carrier_path, err = self._read_sd_and_padding("multi", password)
         if err:
             self.show_error(err)
@@ -2850,15 +2913,12 @@ class HoneyCryptApp:
                     msg_text = (
                         f"v0x04 Multi-Vault created ({len(specs)} active slots, 8 indistinguishable slots total)!\n"
                         f"Final size: {final_mb:.2f} MB"
-                        f"{' (disguised in carrier)' if res['carrier_used'] else ''}\n\n"
-                        f"Securely delete original source files? (Folders are left intact)"
+                        f"{' (appended to carrier)' if res['carrier_used'] else ''}\n\n"
+                        f"Best-effort overwrite and delete original source files? (Folders stay intact; cannot erase SSD blocks, journals, snapshots, or backups)"
                     )
 
                     def on_yes():
-                        for s in specs:
-                            if os.path.isfile(s["path"]) and not CryptoEngine.is_same_file(s["path"], output_path):
-                                CryptoEngine.secure_delete_file(s["path"])
-                        self.show_success("Multi-vault created and source files wiped (best-effort; SSD wear-leveling may retain prior blocks).")
+                        self._wipe_source_files_with_report([s["path"] for s in specs], output_path)
 
                     def on_no():
                         self.show_success("Multi-vault encrypted successfully.")
@@ -2872,6 +2932,22 @@ class HoneyCryptApp:
                 self.update_progress("Error", 0)
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def _wipe_source_files_with_report(self, paths, output_path):
+        succeeded, failed = CryptoEngine.wipe_source_files_checked(paths, output_path)
+        if failed:
+            failed_list = "\n  - ".join(failed)
+            self.show_error(
+                f"Vault created, but best-effort source deletion failed for {len(failed)} file(s) "
+                f"({len(succeeded)} succeeded):\n  - {failed_list}\n\nFailed files may still remain on disk."
+            )
+        elif not succeeded:
+            self.show_success("Vault created. No source files were removed (folders are left intact).")
+        else:
+            self.show_success(
+                f"Vault created and {len(succeeded)} source file(s) overwritten and unlinked "
+                "(best-effort; SSD wear-leveling, journals, snapshots, and backups may retain prior copies)."
+            )
 
     def decrypt_file_action(self):
         file_path = self.decrypt_file.get_path()
@@ -2947,7 +3023,7 @@ class HoneyCryptApp:
                 self.update_progress("Complete", 100)
                 kind = "Folder vault extracted" if res.get("is_archive") else "File decrypted"
                 ver = res.get("format_version", "0x04")
-                carrier_note = " (from carrier disguise)" if res.get("carrier_detected") else ""
+                carrier_note = " (from carrier container)" if res.get("carrier_detected") else ""
                 self.root.after(0, lambda: self.show_success(
                     f"{kind} successfully!\nFormat: v{ver}{carrier_note}\nSaved to: {res.get('output_path')}"
                 ))
@@ -3030,12 +3106,21 @@ def run_cli(args):
         except (ValueError, FileExistsError) as exc:
             print(f"Error: {exc}", file=sys.stderr)
             sys.exit(1)
-        if res is None or res.get("status") == "wiped":
+        if res is None:
             print("Error: Invalid password, wrong keyfile, or corrupted file.", file=sys.stderr)
             sys.exit(1)
-        if res.get("status") == "wipe_failed":
-            print("Error: Self-destruct triggered, but file removal failed.", file=sys.stderr)
+        status = res.get("status")
+        if status == "wipe_failed":
+            print("Error: Self-destruct triggered, but best-effort file removal failed.", file=sys.stderr)
             sys.exit(1)
+        if status == "wiped":
+            print(
+                "[OK] Self-destruct completed: vault overwritten and unlinked "
+                "(best-effort; SSD wear-leveling, journals, snapshots, and backups may retain prior data)."
+            )
+            return
+        if status == "cancelled":
+            return
         print(f"[OK] Decrypted ({res['format_version']}) -> {res['output_path']}")
         return
 
@@ -3067,13 +3152,128 @@ def run_cli(args):
         return
 
 
+def _prompt_existing_path(prompt_text, allow_empty=False, allow_dir=True):
+    while True:
+        raw = input(prompt_text).strip().strip('"').strip("'")
+        if not raw and allow_empty:
+            return None
+        if not raw:
+            print("Path cannot be empty.")
+            continue
+        expanded = os.path.expanduser(raw)
+        if os.path.isfile(expanded) or (allow_dir and os.path.isdir(expanded)):
+            return expanded
+        print(f"Not found: {expanded}")
+
+
+def run_interactive_terminal():
+    """Interactive terminal fallback for headless Linux/macOS/SSH or systems without tkinter."""
+    print("=" * 64)
+    print("  HoneyCrypt v1.2 (v0x04 Zero-Leak Vault — Terminal Mode)")
+    print("=" * 64)
+    while True:
+        print("\n1) Encrypt (Standard: Real + Decoy)")
+        print("2) Decrypt (.hcrypt or Carrier)")
+        print("3) Exit")
+        try:
+            choice = input("Select [1-3]: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return
+
+        if choice == "3" or choice.lower() in ("q", "quit", "exit"):
+            return
+
+        if choice == "1":
+            real_p = _prompt_existing_path("Real file/folder path: ", allow_dir=True)
+            fake_p = _prompt_existing_path("Decoy file/folder path: ", allow_dir=True)
+            pw = getpass.getpass("Real password: ")
+            confirm = getpass.getpass("Confirm password: ")
+            if not pw or pw != confirm:
+                print("Error: Password cannot be empty and must match confirmation.")
+                continue
+            kf_p = _prompt_existing_path("Optional 2FA keyfile (Enter to skip): ", allow_empty=True, allow_dir=False)
+            carrier_p = _prompt_existing_path("Optional carrier file (Enter to skip): ", allow_empty=True, allow_dir=False)
+            sd_pw = getpass.getpass("Optional self-destruct password (Enter to skip): ") or None
+            default_out = _unique_nonexistent_path(
+                os.path.dirname(os.path.abspath(real_p)) or ".",
+                os.path.basename(os.path.normpath(real_p)) + ".hcrypt",
+                is_archive=False,
+            )
+            out_raw = input(f"Output path [{default_out}]: ").strip().strip('"').strip("'")
+            out_p = os.path.expanduser(out_raw) if out_raw else default_out
+            try:
+                res = EncryptionService.encrypt_v4_standard(
+                    real_p,
+                    fake_p,
+                    pw,
+                    out_p,
+                    real_keyfile_path=kf_p,
+                    selfdestruct_password=sd_pw,
+                    carrier_path=carrier_p,
+                    allow_overwrite=False,
+                )
+                print(f"\n[OK] v0x04 vault written -> {out_p} ({res['final_size']} bytes)")
+                print(f"     Decoy password 1: {res['fake_password_1']}")
+                print(f"     Decoy password 2: {res['fake_password_2']}")
+                if kf_p:
+                    print("     Note: Both decoy passwords also require your 2FA keyfile.")
+            except Exception as exc:
+                print(f"Error: Encryption failed: {exc}")
+
+        elif choice == "2":
+            in_p = _prompt_existing_path("Encrypted vault or carrier path: ", allow_dir=False)
+            pw = getpass.getpass("Password: ")
+            kf_p = _prompt_existing_path("Optional 2FA keyfile (Enter to skip): ", allow_empty=True, allow_dir=False)
+
+            def term_resolver(slot_meta):
+                out_dir = os.path.dirname(os.path.abspath(in_p)) or "."
+                if slot_meta.get("is_archive"):
+                    default_dest = _unique_nonexistent_path(
+                        out_dir, slot_meta.get("filename", "vault"), is_archive=True
+                    )
+                    chosen = input(f"Extract folder to [{default_dest}]: ").strip().strip('"').strip("'")
+                    return os.path.expanduser(chosen) if chosen else default_dest
+                suggested = slot_meta.get("filename") or "decrypted.bin"
+                default_dest = _unique_nonexistent_path(out_dir, suggested, is_archive=False)
+                chosen = input(f"Save decrypted file to [{default_dest}]: ").strip().strip('"').strip("'")
+                return os.path.expanduser(chosen) if chosen else default_dest
+
+            try:
+                res = DecryptionService.decrypt_any_file(
+                    in_p, pw, output_resolver=term_resolver, keyfile_path=kf_p, allow_overwrite=False
+                )
+                if res is None:
+                    print("Error: Invalid password, wrong keyfile, or corrupted file.")
+                elif res.get("status") == "wipe_failed":
+                    print("Error: Self-destruct triggered, but best-effort file removal failed.")
+                elif res.get("status") == "wiped":
+                    print(
+                        "[OK] Self-destruct completed: vault overwritten and unlinked "
+                        "(best-effort; SSD wear-leveling, journals, snapshots, and backups may retain prior data)."
+                    )
+                elif res.get("status") == "cancelled":
+                    print("Cancelled.")
+                else:
+                    print(f"[OK] Decrypted ({res['format_version']}) -> {res['output_path']}")
+            except Exception as exc:
+                print(f"Error: Decryption failed: {exc}")
+        else:
+            print("Please enter 1, 2, or 3.")
+
+
 def main():
     if len(sys.argv) > 1:
-        parser = argparse.ArgumentParser(description="HoneyCrypt v1.1 (v0x04 Zero-Leak Vault)")
+        parser = argparse.ArgumentParser(description="HoneyCrypt v1.2 (v0x04 Zero-Leak Vault)")
+        parser.add_argument("--terminal", action="store_true", help="Run interactive terminal mode without GUI")
         parser.add_argument("--encrypt", nargs=2, metavar=("REAL", "DECOY"), help="Encrypt real + decoy file/folder")
         parser.add_argument("--decrypt", metavar="FILE", help="Decrypt .hcrypt or carrier file")
         parser.add_argument("--keyfile", metavar="KEYFILE", help="Optional keyfile path")
-        parser.add_argument("--carrier", metavar="CARRIER", help="Optional carrier file for steganography disguise")
+        parser.add_argument(
+            "--carrier",
+            metavar="CARRIER",
+            help="Optional carrier file to append the encrypted container after (not format-aware steganography; comparing against the original carrier reveals the appended region)",
+        )
         parser.add_argument("--padding", type=float, default=0.0, help="Target padded size in MB")
         parser.add_argument("--output", "-o", metavar="OUT", help="Output file or extraction directory")
         parser.add_argument(
@@ -3088,10 +3288,25 @@ def main():
             help="Override max output size limit in MB (default 2048 MB, max 16384 MB)",
         )
         args = parser.parse_args()
+        if args.terminal and not (args.encrypt or args.decrypt):
+            run_interactive_terminal()
+            return
         run_cli(args)
         return
 
-    root = tk.Tk()
+    headless_unix = sys.platform.startswith(("linux", "freebsd", "openbsd", "netbsd")) and not (
+        os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
+    )
+    if not HAS_TK or headless_unix:
+        run_interactive_terminal()
+        return
+
+    try:
+        root = tk.Tk()
+    except Exception:
+        run_interactive_terminal()
+        return
+
     try:
         icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'app_icon.ico')
         if os.path.exists(icon_path):

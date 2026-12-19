@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.adikul1023.HoneyCrypt</id>
+  <name>HoneyCrypt</name>
+  <summary>Zero-leak plausible deniability encrypted vault (v0x04)</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>
+      HoneyCrypt creates zero-leak v0x04 encrypted containers where multiple passwords
+      unlock separate payloads using constant-count slot probing (Argon2id + HKDF + AES-256-GCM).
+      Includes Standard, Multi-Decoy (up to 7 payload slots + optional self-destruct),
+      2FA keyfile binding across decoy slots, folder archive vaults, and appended carrier mode.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.adikul1023.HoneyCrypt.desktop</launchable>
+  <url type="homepage">https://github.com/adikul1023/honeycrypt</url>
+  <url type="bugtracker">https://github.com/adikul1023/honeycrypt/issues</url>
+  <provides>
+    <binary>honeycrypt-gui</binary>
+    <binary>honeycrypt-rs</binary>
+  </provides>
+  <releases>
+    <release version="1.2.0" date="2026-12-19"/>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

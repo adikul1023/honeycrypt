@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=HoneyCrypt
+GenericName=Plausible Deniability Vault
+Comment=Zero-leak v0x04 encrypted vault with multi-decoy plausible deniability
+Exec=honeycrypt-gui
+Icon=io.github.adikul1023.HoneyCrypt
+Categories=Security;Utility;
+Terminal=false
+StartupWMClass=HoneyCrypt
+Keywords=encryption;vault;privacy;aes;argon2;decoy;

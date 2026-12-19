@@ -1,0 +1,19 @@
+[package]
+name = "honeycrypt-core"
+version = "1.2.0"
+edition = "2021"
+license = "MIT"
+description = "Core v0x04 zero-leak plausible deniability vault engine for HoneyCrypt"
+
+[dependencies]
+aes-gcm = "0.10.3"
+argon2 = "0.5.3"
+flate2 = "1.1"
+hkdf = "0.12.4"
+rand = "0.8.5"
+same-file = "1.0.6"
+sha2 = "0.10.9"
+tar = "0.4"
+tempfile = "3.25"
+thiserror = "2.0"
+zeroize = { version = "1.8", features = ["derive"] }

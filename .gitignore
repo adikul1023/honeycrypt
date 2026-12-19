@@ -35,9 +35,22 @@ __pycache__/
 *.spec
 
 # Virtual environments
+.venv/
 venv/
 env/
 ENV/
+
+# Rust build artifacts
+rust/target/
+rust/target-*/
+rust/packaging/linux/out/
+rust/packaging/linux/AppDir/
+rust/packaging/linux/build-dir/
+rust/packaging/linux/repo/
+
+# Caches
+.pytest_cache/
+.ruff_cache/
 
 # IDE
 .vscode/

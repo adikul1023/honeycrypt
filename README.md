@@ -1,318 +1,178 @@
-# 🔒 HoneyCrypt v1.0
+# 🔒 HoneyCrypt v1.2
 
-**Plausible Deniability Encryption** - AES-GCM encryption with multiple decoy files
+**Zero-Leak Plausible Deniability Vault (`v0x04`)** — Native Rust Desktop GUI & CLI + Cross-Platform Python Engine
 
-HoneyCrypt provides military-grade encryption with a unique twist: plausible deniability. When decrypting, different passwords reveal different files - making it impossible for an attacker to know if they've found the "real" file or just a decoy.
+HoneyCrypt stores multiple independent encrypted payloads (real files/folders, decoy vaults, and an optional hidden self-destruct slot) inside a single uniform random container with **zero plaintext markers**. Depending on which password (and optional 2FA keyfile) is entered, only that corresponding slot decrypts.
 
-## 🌟 Features
+---
 
-- **🎭 Plausible Deniability** - Multiple passwords, each reveals a different file
-- **🔐 Military-Grade Encryption** - AES-256-GCM with Argon2id key derivation
-- **🗜️ Smart Compression** - Automatic zlib compression (only if >5% reduction)
-- **📦 Custom Padding** - Add random padding to disguise file size
-- **💥 Self-Destruct** - Optional password that securely wipes the file
-- **🎨 GUI & CLI** - Full-featured desktop app and command-line interface
-- **🌐 Cross-Platform** - Windows, Linux, macOS
+## ⚡ Run Without Installation (Terminal One-Liner — Linux / macOS / WSL)
 
-## 🔧 Technical Details
-
-- **Encryption**: AES-256-GCM (256-bit key, 96-bit nonce, 128-bit tag)
-- **Key Derivation**: Argon2id (time_cost=3, memory_cost=65536, parallelism=4)
-- **Compression**: zlib level 9 (applied only if saves >5%)
-- **File Format**: Custom `.hcrypt` format with version byte (v0x03)
-- **Security**: Each file has unique salt, nonce, and padding
-
-## 📥 Installation
-
-### Desktop Application (GUI)
-
-**Windows:**
-1. Download `HoneyCrypt.exe` from [Releases](https://github.com/adikul1023/honeycrypt/releases)
-2. Run the executable (no installation needed)
-
-**From Source:**
-```bash
-# Clone repository
-git clone https://github.com/adikul1023/honeycrypt.git
-cd honeycrypt
-
-# Install dependencies
-pip install argon2-cffi
-
-# Run GUI application
-python stable1.0.py
-```
-
-### Command-Line Interface (CLI)
-
-**Linux/macOS:**
-```bash
-# Make the wrapper executable
-chmod +x honeycrypt
-
-# Run CLI
-./honeycrypt --help
-```
-
-**Windows (PowerShell):**
-```powershell
-# Run CLI
-.\honeycrypt.ps1 --help
-```
-
-**Windows (CMD):**
-```cmd
-honeycrypt.bat --help
-```
-
-**Direct Python:**
-```bash
-python honeycrypt_cli.py --help
-```
-
-## 🎯 Quick Start
-
-### Desktop GUI
-
-1. **Standard Encryption** (2 decoys):
-   - Select real file and one decoy file
-   - Enter password for real file
-   - Two fake passwords are auto-generated
-   
-2. **Multi-Decoy Encryption** (up to 5 decoys):
-   - Select real file
-   - Add multiple decoy files with custom passwords
-   - More realistic plausible deniability
-
-3. **Decryption**:
-   - Select encrypted `.hcrypt` file
-   - Enter any password (real or decoy)
-   - You'll get back the corresponding file
-
-### CLI Usage
-
-**Standard Encryption:**
-```bash
-# Linux/macOS
-./honeycrypt --encrypt secret.pdf fake.txt
-
-# Windows PowerShell
-.\honeycrypt.ps1 --encrypt secret.pdf fake.txt
-
-# Direct Python (cross-platform)
-python honeycrypt_cli.py --encrypt secret.pdf fake.txt
-```
-Password will be prompted (hidden input). Outputs:
-- Encrypted file: `secret.pdf.hcrypt`
-- Two auto-generated fake passwords
-
-**Multi-Decoy Encryption:**
-```bash
-# Interactive mode - prompts for multiple decoy files
-./honeycrypt --multiencrypt secret.pdf
-```
-
-**Decryption:**
-```bash
-./honeycrypt --decrypt secret.pdf.hcrypt
-```
-
-**CLI Options:**
-- `--help` - Show help message
-- `--version` - Show version
-- `--encrypt REAL DECOY` - Standard 2-decoy encryption
-- `--multiencrypt REAL` - Multi-decoy encryption (interactive)
-- `--decrypt FILE` - Decrypt any `.hcrypt` file
-
-## 🔐 How Plausible Deniability Works
-
-When you encrypt with HoneyCrypt:
-
-1. **Real file** gets password A → decrypts to your actual secret
-2. **Decoy file** gets password B → decrypts to innocuous fake data
-3. Both are merged into one `.hcrypt` file
-
-**Under duress scenario:**
-- Attacker: "Decrypt this file!"
-- You: *enters decoy password B*
-- Result: Decoy file appears, looks legitimate
-- Attacker has **no way to know** if there's another password
-
-The encryption format makes it cryptographically impossible to determine:
-- How many passwords exist
-- Which password is "real"
-- If you've revealed all passwords
-
-## ⚙️ Advanced Features
-
-### Custom Padding
-Add random padding to disguise file size:
-- Useful if attacker knows approximate size of target file
-- GUI: Enter target size in MB
-- Padding is cryptographically random data
-
-### Self-Destruct Password
-Optional password that **permanently destroys** the file:
-- GUI: Enable in options
-- 100-200 random write passes
-- **WARNING**: Unrecoverable deletion
-- Use case: Emergency "panic button"
-
-### Compression Statistics
-- Shows original size vs final size
-- Displays compression ratio and bytes saved
-- Automatically compresses only if beneficial (>5%)
-
-## 🛡️ Security Considerations
-
-**✅ What HoneyCrypt Protects Against:**
-- Brute-force attacks (Argon2id is memory-hard)
-- Known-plaintext attacks (AES-GCM with unique nonces)
-- File size analysis (custom padding)
-- Coerced decryption (plausible deniability)
-
-**⚠️ What HoneyCrypt Does NOT Protect Against:**
-- Keyloggers (they see your real password)
-- Rubber-hose cryptanalysis (physical torture)
-- Compromised system (malware can steal keys)
-- Side-channel attacks (timing, power analysis)
-
-**Best Practices:**
-- Use **strong, unique passwords** (20+ characters)
-- Make decoy files **realistic and believable**
-- **Never** reveal the existence of multiple passwords
-- Use full-disk encryption (BitLocker/LUKS) as first layer
-- Keep software updated
-
-## 🏗️ File Format (v0x03)
-
-```
-[Version: 1 byte = 0x03]
-[Compression Flag: 1 byte]
-[Real Salt: 32 bytes]
-[Fake1 Salt: 32 bytes]
-[Fake2 Salt: 32 bytes]
-[Self-Destruct Salt: 32 bytes (if enabled)]
-[Real Length: 8 bytes]
-[Fake1 Length: 8 bytes]
-[Fake2 Length: 8 bytes]
-[Encrypted Data: variable]
-[Random Padding: variable]
-```
-
-**Format Features:**
-- Version byte allows future format changes
-- Each layer has unique salt (prevents rainbow tables)
-- Lengths are encrypted separately for each layer
-- Self-destruct option adds additional salt
-- Padding is cryptographically random
-
-## 🧪 Testing
+If you just want to run HoneyCrypt in your terminal without installing anything globally, this command creates an isolated virtual environment in `~/.cache/honeycrypt-runner/.venv` (installing `argon2-cffi` and `pycryptodome` if missing) and runs `stable1.2.py` right in the terminal:
 
 ```bash
-# Test encryption and decryption
-# Create test files
-echo "Secret data" > test_real.txt
-echo "Fake data" > test_fake.txt
-
-# Encrypt
-./honeycrypt --encrypt test_real.txt test_fake.txt
-# Enter password when prompted
-
-# Decrypt with real password
-./honeycrypt --decrypt test_real.txt.hcrypt
-# Enter real password → get "Secret data"
-
-# Decrypt with fake password
-./honeycrypt --decrypt test_real.txt.hcrypt
-# Enter fake password → get "Fake data"
+curl -fsSL https://raw.githubusercontent.com/adikul1023/honeycrypt/main/run.sh | bash
 ```
 
-## 📋 Requirements
+Pass CLI arguments directly if preferred:
 
-- **Python**: 3.7 or higher
-- **Dependencies**: 
-  - `argon2-cffi` (key derivation)
-  - `tkinter` (GUI only, usually pre-installed)
-  
-**Install dependencies:**
 ```bash
-pip install argon2-cffi
+# Encrypt real + decoy file/folder
+curl -fsSL https://raw.githubusercontent.com/adikul1023/honeycrypt/main/run.sh | bash -s -- --encrypt secret.pdf decoy.txt
+
+# Decrypt a vault or carrier container
+curl -fsSL https://raw.githubusercontent.com/adikul1023/honeycrypt/main/run.sh | bash -s -- --decrypt secret.pdf.hcrypt
 ```
 
-## 🌍 Cross-Platform Compatibility
+> Works even on headless servers or Linux systems without `python3-tk` installed — `stable1.2.py` automatically falls back to an interactive terminal menu when no GUI display or Tkinter is available.
 
-Files encrypted on any platform can be decrypted on any other:
-- Windows ↔️ Linux ↔️ macOS
-- Desktop GUI ↔️ CLI ↔️ Web version
-- All use identical encryption format (v0x03)
+---
+
+## 📥 Installation & Pre-Built Releases (Rust Native Binaries)
+
+Download the latest release assets from [GitHub Releases](https://github.com/adikul1023/honeycrypt/releases):
+
+### Windows (`x86_64`)
+- **Desktop GUI**: Download `honeycrypt-gui.exe` (or `honeycrypt-gui-windows-x86_64.exe`) and double-click to launch — standalone executable, zero runtime dependencies.
+- **CLI**: Download `honeycrypt-rs.exe` (or `honeycrypt-rs-windows-x86_64.exe`):
+  ```powershell
+  .\honeycrypt-rs.exe --help
+  ```
+
+### Linux (`x86_64`)
+
+**Option 1 — AppImage (Portable):**
+```bash
+chmod +x HoneyCrypt-v1.2-x86_64.AppImage
+./HoneyCrypt-v1.2-x86_64.AppImage            # Launches GUI
+./HoneyCrypt-v1.2-x86_64.AppImage --help     # Runs CLI (honeycrypt-rs)
+```
+
+**Option 2 — Self-Contained Flatpak Bundle:**
+```bash
+flatpak install --user --bundle HoneyCrypt-v1.2-x86_64.flatpak
+flatpak run io.github.adikul1023.HoneyCrypt
+```
+
+---
+
+## 🛠️ Build From Source
+
+### Rust (Windows / Linux / macOS)
+
+Requires Rust (`stable` toolchain). On Linux desktops, install `libgl1-mesa-dev`, `libxkbcommon-dev`, and `libwayland-dev` (for `egui`/`eframe`).
+
+```bash
+cd rust
+cargo test --release
+cargo build --release
+```
+
+Compiled binaries:
+- GUI: `rust/target/release/honeycrypt-gui` (`.exe` on Windows)
+- CLI: `rust/target/release/honeycrypt-rs` (`.exe` on Windows)
+
+#### Package Linux AppImage or Flatpak Locally
+
+```bash
+# AppImage -> rust/packaging/linux/out/HoneyCrypt-v1.2-x86_64.AppImage
+./rust/packaging/linux/build-appimage.sh
+
+# Self-contained Flatpak bundle -> rust/packaging/linux/out/HoneyCrypt-v1.2-x86_64.flatpak
+./rust/packaging/linux/build-flatpak.sh
+```
+
+### Python (`stable1.2.py`)
+
+Requires Python 3.8+ and:
+- `argon2-cffi`
+- `pycryptodome`
+- `tkinter` (optional — only needed for the Python Tk GUI; CLI and interactive terminal mode work without it)
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .\.venv\Scripts\Activate.ps1
+pip install argon2-cffi pycryptodome
+
+python stable1.2.py               # GUI (or interactive terminal fallback if headless)
+python stable1.2.py --terminal    # Force interactive terminal mode
+python stable1.2.py --help        # CLI usage
+```
+
+---
+
+## 🎯 CLI Usage (`honeycrypt-rs` or `stable1.2.py`)
+
+```bash
+# Standard Mode (1 real input + 2 CSPRNG decoy passwords)
+honeycrypt-rs --encrypt secret.pdf decoy.txt
+honeycrypt-rs --encrypt secret_folder decoy_folder --keyfile my2fa.key --padding 10
+
+# Append encrypted container after a benign carrier file
+honeycrypt-rs --encrypt secret.pdf decoy.txt --carrier photo.png -o photo_vault.png
+
+# Decrypt (works identically for .hcrypt, folder vaults, and carrier files)
+honeycrypt-rs --decrypt secret.pdf.hcrypt
+honeycrypt-rs --decrypt photo_vault.png --keyfile my2fa.key
+```
+
+---
+
+## 🏗️ Format & Architecture (`v0x04` Zero-Leak Vault)
+
+Every `v0x04` container is byte-for-byte indistinguishable from random data without a matching credential:
+
+- **Fixed 1,888-byte Header**:
+  - `32 bytes` container salt
+  - `8 × 232 bytes` encrypted slot records in shuffled positions (unused slots filled with CSPRNG bytes)
+  - Constant-count probing derives Argon2id once (`time_cost=3`, `memory_cost=65536` / 64 MiB, `parallelism=4`) and checks all 8 slots on every unlock attempt
+- **Encrypted Slots & Payloads**:
+  - HKDF-SHA256 domain-separated header/payload keys + chunked AES-256-GCM (`64 KiB` chunks, 12-byte nonce, 16-byte tag, chunk-index AAD)
+  - Random padding gaps interleaved around shuffled payloads
+  - Safe folder TAR archiving with path-traversal, duplicate, conflict, symlink, and atomic staging protection
+  - Optional zlib compression applied only when beneficial, with bounded decompression checks
+- **2FA Keyfile Binding**:
+  - Distinct domain-separated encoding separating no-keyfile vs zero-byte keyfiles (empty keyfiles rejected on encrypt)
+  - Standard mode binds the same `real_keyfile_path` to both auto-generated decoy slots so decoys cannot be distinguished or unlocked without the 2FA file
+- **Appended Carrier Mode (368-byte encrypted footer)**:
+  - Preserves carrier bytes and appends the `v0x04` container + encrypted 8-slot offset table with zero plaintext signatures
+- **Cross-Platform Interoperability**:
+  - Containers created on Windows, Linux, or macOS (and between Rust and Python `stable1.2.py`) share the identical `v0x04` format.
+
+---
+
+## 🛡️ Security Scope & Known Limitations
+
+Review [SECURITY-REVIEW.md](./SECURITY-REVIEW.md) and [SECURITY_AUDIT.md](./SECURITY_AUDIT.md) for the full source audit. Important limitations to keep in mind:
+
+- **Carrier Mode is Appended, Not Format-Aware Steganography**: Comparing a carrier output against an original copy of that carrier file reveals the appended length/bytes (though not which password is real).
+- **Best-Effort Overwrite-and-Unlink**: Source wiping and self-destruct perform 1 random pass + 1 zero pass, flush/sync, random rename, and unlink. Software overwrites **cannot** guarantee physical erasure across SSD/NVMe wear-leveling, TRIM, copy-on-write filesystems, filesystem journals, VSS/snapshots, backups, or OS-cached artifacts.
+- **No Absolute Coercion Guarantee**: Software cannot prevent physical coercion or OS forensic artifacts outside the container (hibernation, pagefile, search indexing, shell history, etc.). Always pair with full-disk encryption (BitLocker / LUKS / FileVault).
+
+---
 
 ## 📦 Repository Structure
 
 ```
 honeycrypt/
-├── stable1.0.py          # Desktop GUI application
-├── honeycrypt_cli.py     # Cross-platform CLI
-├── honeycrypt            # Linux/macOS wrapper (bash)
-├── honeycrypt.ps1        # Windows PowerShell wrapper
-├── honeycrypt.bat        # Windows CMD wrapper
-├── README.md             # This file
-├── .gitignore            # Git ignore rules
-└── LICENSE               # License file
+├── rust/
+│   ├── Cargo.toml                  # Rust workspace manifest
+│   ├── honeycrypt-core/            # Shared v0x04 crypto, archive, compression & service engine
+│   ├── honeycrypt-cli/             # Native Rust CLI (honeycrypt-rs)
+│   ├── honeycrypt-gui/             # Translucent desktop GUI (honeycrypt-gui)
+│   └── packaging/linux/            # Desktop entry, AppStream, SVG icon, AppImage & Flatpak scripts
+├── .github/workflows/release.yml   # Multi-platform Windows / AppImage / Flatpak release CI
+├── stable1.2.py                    # Cross-platform Python v0x04 GUI + CLI + terminal fallback
+├── run.sh                          # Zero-install curl terminal launcher (Linux/macOS/WSL)
+├── test_fix1_1.py                  # Python v0x04 regression test suite
+├── SECURITY-REVIEW.md              # Security audit summary
+├── SECURITY_AUDIT.md               # Detailed source security audit
+├── README.md
+└── LICENSE
 ```
-
-## 🤝 Contributing
-
-Contributions welcome! Please:
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Submit a pull request
-
-**Areas for contribution:**
-- Additional platform support
-- Performance optimization
-- UI/UX improvements
-- Documentation
-- Testing
-
-## 📜 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-**Key Points:**
-- ✅ Free to use, modify, and distribute
-- ✅ Commercial use allowed
-- ✅ No warranty provided
-- ⚠️ Must include copyright notice
-
-## ⚠️ Disclaimer
-
-This software is provided for educational and legitimate privacy purposes only. Users are responsible for compliance with local laws regarding encryption and data privacy. The authors assume no liability for misuse.
-
-**Remember:** 
-- Plausible deniability is not absolute
-- Strong operational security is essential
-- Use at your own risk
-
-## 🔗 Links
-
-- **Desktop App Repository**: [github.com/adikul1023/honeycrypt](https://github.com/adikul1023/honeycrypt)
-- **Web Version**: [github.com/adikul1023/honaes](https://github.com/adikul1023/honaes)
-- **Issues**: [Report bugs or request features](https://github.com/adikul1023/honeycrypt/issues)
-
-## 💬 Support
-
-If you encounter issues:
-1. Check this README first
-2. Search existing [GitHub Issues](https://github.com/adikul1023/honeycrypt/issues)
-3. Create a new issue with:
-   - Your OS and Python version
-   - Steps to reproduce
-   - Error messages (if any)
 
 ---
 
-**Made with 🔐 by the adikul1023**
+## 📜 License & Disclaimer
 
-*"Privacy is not about having something to hide. Privacy is about having something to protect."*
+Licensed under the MIT License — see [LICENSE](./LICENSE). Provided for legitimate privacy and educational use; users are responsible for compliance with applicable laws.

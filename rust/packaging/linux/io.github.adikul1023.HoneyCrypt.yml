@@ -1,0 +1,51 @@
+app-id: io.github.adikul1023.HoneyCrypt
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: honeycrypt-gui
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --filesystem=home
+
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/honeycrypt/cargo
+
+modules:
+  - name: honeycrypt
+    buildsystem: simple
+    build-commands:
+      - mkdir -p .cargo
+      - |
+        cat > .cargo/config.toml << 'EOF'
+        [source.crates-io]
+        replace-with = "vendored-sources"
+        [source.vendored-sources]
+        directory = "vendor"
+        EOF
+      - cargo build --release --offline --manifest-path rust/Cargo.toml
+      - install -Dm755 rust/target/release/honeycrypt-gui /app/bin/honeycrypt-gui
+      - install -Dm755 rust/target/release/honeycrypt-rs /app/bin/honeycrypt-rs
+      - install -Dm644 rust/packaging/linux/io.github.adikul1023.HoneyCrypt.desktop /app/share/applications/io.github.adikul1023.HoneyCrypt.desktop
+      - install -Dm644 rust/packaging/linux/io.github.adikul1023.HoneyCrypt.metainfo.xml /app/share/metainfo/io.github.adikul1023.HoneyCrypt.metainfo.xml
+      - install -Dm644 rust/packaging/linux/io.github.adikul1023.HoneyCrypt.svg /app/share/icons/hicolor/scalable/apps/io.github.adikul1023.HoneyCrypt.svg
+    sources:
+      - type: dir
+        path: ../../..
+        skip:
+          - .git
+          - .venv
+          - dist
+          - build
+          - rust/target
+          - rust/packaging/linux/out
+          - rust/packaging/linux/AppDir
+          - rust/packaging/linux/build-dir
+          - rust/packaging/linux/repo

@@ -1,0 +1,7 @@
+[workspace]
+members = [
+    "honeycrypt-core",
+    "honeycrypt-cli",
+    "honeycrypt-gui",
+]
+resolver = "2"

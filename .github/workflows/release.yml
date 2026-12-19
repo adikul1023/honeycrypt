@@ -1,0 +1,93 @@
+name: Release HoneyCrypt
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build & publish (e.g. v1.2.0)"
+        required: true
+        default: "v1.2.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows x86_64 (.exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --release --manifest-path rust/Cargo.toml
+      - run: cargo build --release --manifest-path rust/Cargo.toml
+      - name: Stage Windows artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item rust/target/release/honeycrypt-gui.exe dist/honeycrypt-gui-windows-x86_64.exe
+          Copy-Item rust/target/release/honeycrypt-rs.exe dist/honeycrypt-rs-windows-x86_64.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-binaries
+          path: dist/*.exe
+
+  build-linux-appimage:
+    name: Linux x86_64 (AppImage)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux desktop runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev libwayland-dev libfuse2t64 desktop-file-utils
+      - run: cargo test --release --manifest-path rust/Cargo.toml
+      - name: Build AppImage
+        run: |
+          chmod +x rust/packaging/linux/build-appimage.sh
+          ./rust/packaging/linux/build-appimage.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-appimage
+          path: rust/packaging/linux/out/*.AppImage
+
+  build-linux-flatpak:
+    name: Linux x86_64 (Flatpak Bundle)
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-24.08
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Rust SDK Extension
+        run: |
+          flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install -y --noninteractive flathub org.freedesktop.Sdk.Extension.rust-stable//24.08
+      - name: Build Flatpak bundle
+        run: |
+          chmod +x rust/packaging/linux/build-flatpak.sh
+          ./rust/packaging/linux/build-flatpak.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-flatpak
+          path: rust/packaging/linux/out/*.flatpak
+
+  publish-release:
+    needs: [build-windows, build-linux-appimage, build-linux-flatpak]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: HoneyCrypt ${{ github.event.inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          files: artifacts/*
